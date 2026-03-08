@@ -1,0 +1,61 @@
+# ========================================
+# Budget Peace - Local Development Services
+# ========================================
+# Usage:
+#   Start DB:     docker-compose up -d postgres
+#   Start all:    docker-compose up -d
+#   Stop all:     docker-compose down
+#   View logs:    docker-compose logs -f postgres
+# ========================================
+
+services:
+  # ----------------------------------------
+  # PostgreSQL Database
+  # Primary data store for Budget Peace
+  # ----------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    container_name: budget_peace_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: budget_peace
+      POSTGRES_PASSWORD: budget_peace_dev
+      POSTGRES_DB: budget_peace_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      # Persist data between container restarts
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U budget_peace -d budget_peace_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ----------------------------------------
+  # pgAdmin (Optional)
+  # Web-based database management UI
+  # Access at: http://localhost:5050
+  # Login: admin@budgetpeace.local / admin
+  # ----------------------------------------
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: budget_peace_pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@budgetpeace.local
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+    ports:
+      - "5050:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+    name: budget_peace_postgres_data
+  pgadmin_data:
+    name: budget_peace_pgadmin_data

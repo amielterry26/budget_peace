@@ -1,0 +1,273 @@
+// ========================================
+// Budget Peace - Prisma Schema
+// ========================================
+// This is the source of truth for the database schema.
+// All money values are stored as integer cents (e.g., $120.50 = 12050).
+// All IDs are UUIDs.
+// All tables are scoped by user_id for multi-tenant isolation.
+// ========================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ========================================
+// ENUMS
+// ========================================
+
+/// Card type enum - describes the payment method category
+enum CardType {
+  DEBIT
+  CREDIT
+  CASH
+  OTHER
+}
+
+/// Pay schedule mode - how paychecks are distributed
+enum PayScheduleMode {
+  BIWEEKLY   // Every 14 days from a start date (v1 only)
+}
+
+/// Expense cadence - how often an expense repeats
+enum ExpenseCadence {
+  ONE_TIME      // Single occurrence, no repeat
+  MONTHLY       // Once per month on a specific day
+  PER_PAYCHECK  // Every pay period
+}
+
+/// Expense priority - helps with planning decisions
+enum ExpensePriority {
+  MANDATORY  // Must be paid (rent, utilities, etc.)
+  FLEXIBLE   // Can be adjusted or skipped if needed
+}
+
+/// Exception type - what kind of modification to an occurrence
+enum ExceptionType {
+  SKIP      // Remove this occurrence entirely
+  OVERRIDE  // Modify fields for this occurrence only
+}
+
+/// Assignment state - tracking if a bill has been paid
+enum AssignmentState {
+  PLANNED  // Not yet paid
+  PAID     // Marked as paid
+}
+
+// ========================================
+// TABLES
+// ========================================
+
+/// Users table - authentication and account info
+/// Every other table references user_id for data isolation
+model User {
+  id            String   @id @default(uuid()) @db.Uuid
+  email         String   @unique
+  passwordHash  String   @map("password_hash")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  // Relations - a user owns all their data
+  cards             Card[]
+  allocationBuckets AllocationBucket[]
+  paySchedule       PaySchedule?
+  planPeriods       PlanPeriod[]
+  expenseSeries     ExpenseSeries[]
+  expenseExceptions ExpenseException[]
+  assignments       Assignment[]
+  periodAllocations PeriodAllocation[]
+
+  @@map("users")
+}
+
+/// Cards table - payment method labels (NOT actual card data)
+/// These are user-defined labels to group planned expenses
+/// Example: "Debit ••9468", "Chase Credit", "Cash"
+model Card {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  label     String   // Display label, e.g., "Debit ••9468"
+  last4     String?  // Optional last 4 digits for display
+  cardType  CardType @map("card_type")
+  nickname  String?  // Optional friendly name
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expenseSeries ExpenseSeries[]
+
+  // Indexes for efficient queries
+  @@index([userId])
+  @@map("cards")
+}
+
+/// Allocation buckets table - user-defined leftover categories
+/// Examples: "Emergency Fund", "Vacation", "Fun Money"
+/// Bucket list is global for user; amounts are allocated per-period
+model AllocationBucket {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  name      String   // Bucket name, e.g., "Savings"
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // Relations
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  periodAllocations PeriodAllocation[]
+
+  // Indexes
+  @@index([userId])
+  @@map("allocation_buckets")
+}
+
+/// Pay schedule table - defines when user gets paid
+/// Used to generate plan periods for the planning horizon
+/// INVARIANT: Exactly 0..1 schedule per user
+model PaySchedule {
+  id                String          @id @default(uuid()) @db.Uuid
+  userId            String          @unique @map("user_id") @db.Uuid // UNIQUE: one per user
+  mode              PayScheduleMode // BIWEEKLY (v1 only)
+  startDate         DateTime?       @map("start_date") @db.Date
+  incomeAmountCents Int             @map("income_amount_cents")
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime        @updatedAt @map("updated_at")
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("pay_schedules")
+}
+
+/// Plan periods table - generated paycheck buckets
+/// Each period represents one paycheck and its date range
+/// Periods are generated based on pay schedule + plan horizon
+model PlanPeriod {
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @map("user_id") @db.Uuid
+  index             Int      // 0-based index for ordering
+  startDate         DateTime @map("start_date") @db.Date
+  endDate           DateTime @map("end_date") @db.Date
+  incomeAmountCents Int      @map("income_amount_cents")
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  // Relations
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignments       Assignment[]
+  periodAllocations PeriodAllocation[]
+
+  // Indexes - important for date range queries
+  @@unique([userId, index])
+  @@index([userId, startDate])
+  @@map("plan_periods")
+}
+
+/// Expense series table - the bill/expense template
+/// This is the SERIES definition, not individual occurrences
+/// Occurrences are generated on-demand for the plan window
+/// Example: "Rent $1200 monthly starting 2026-01-01"
+model ExpenseSeries {
+  id          String          @id @default(uuid()) @db.Uuid
+  userId      String          @map("user_id") @db.Uuid
+  name        String          // Expense name, e.g., "Netflix"
+  amountCents Int             @map("amount_cents")
+  cadence     ExpenseCadence  // ONE_TIME, MONTHLY, or PER_PAYCHECK
+  startDate   DateTime?       @map("start_date") @db.Date
+  untilDate   DateTime?       @map("until_date") @db.Date
+  priority    ExpensePriority @default(FLEXIBLE)
+  cardId      String?         @map("card_id") @db.Uuid
+  notes       String?
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+
+  // Relations
+  user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  card        Card?              @relation(fields: [cardId], references: [id], onDelete: SetNull)
+  exceptions  ExpenseException[]
+  assignments Assignment[]
+
+  // Indexes for efficient series queries
+  @@index([userId, startDate])
+  @@index([userId, untilDate])
+  @@map("expense_series")
+}
+
+/// Expense exceptions table - single-occurrence modifications
+/// Used for "edit this one" or "skip this one" actions
+/// Does NOT store "delete future" - that's handled by untilDate on series
+model ExpenseException {
+  id                  String           @id @default(uuid()) @db.Uuid
+  userId              String           @map("user_id") @db.Uuid
+  seriesId            String           @map("series_id") @db.Uuid
+  occurrenceDate      DateTime         @map("occurrence_date") @db.Date
+  type                ExceptionType    // SKIP or OVERRIDE
+  // Override fields (only used when type = OVERRIDE)
+  overrideName        String?          @map("override_name")
+  overrideAmountCents Int?             @map("override_amount_cents")
+  overrideCardId      String?          @map("override_card_id") @db.Uuid
+  overridePriority    ExpensePriority? @map("override_priority")
+  createdAt           DateTime         @default(now()) @map("created_at")
+
+  // Relations
+  user   User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  series ExpenseSeries @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+
+  // Constraints - only one exception per series+date
+  @@unique([userId, seriesId, occurrenceDate])
+  @@index([seriesId])
+  @@index([occurrenceDate])
+  @@map("expense_exceptions")
+}
+
+/// Assignment table - ties an occurrence to a period
+/// Key: (userId, seriesId, occurrenceDate) uniquely identifies an occurrence
+/// INVARIANT: periodId NULL = unassigned (scratch space)
+/// INVARIANT: At most one assignment per (userId, seriesId, occurrenceDate)
+model Assignment {
+  id             String          @id @default(uuid()) @db.Uuid
+  userId         String          @map("user_id") @db.Uuid
+  seriesId       String          @map("series_id") @db.Uuid
+  occurrenceDate DateTime        @map("occurrence_date") @db.Date
+  periodId       String?         @map("period_id") @db.Uuid // NULL = unassigned
+  state          AssignmentState @default(PLANNED) // PLANNED or PAID
+  paidAt         DateTime?       @map("paid_at") // Timestamp when marked paid
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+
+  // Relations
+  user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  series ExpenseSeries  @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  period PlanPeriod?    @relation(fields: [periodId], references: [id], onDelete: SetNull)
+
+  // Constraints - only one assignment per occurrence
+  @@unique([userId, seriesId, occurrenceDate])
+  @@index([seriesId])
+  @@index([occurrenceDate])
+  @@index([periodId])
+  @@map("assignments")
+}
+
+/// Period allocation table - leftover money allocated per paycheck
+/// This is how we allocate remaining income to buckets per period
+/// INVARIANT: Allocations are PER PERIOD, not global
+model PeriodAllocation {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  periodId     String   @map("period_id") @db.Uuid
+  bucketId     String   @map("bucket_id") @db.Uuid
+  amountCents  Int      @map("amount_cents")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  user   User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  period PlanPeriod       @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  bucket AllocationBucket @relation(fields: [bucketId], references: [id], onDelete: Cascade)
+
+  // Constraints - only one allocation per bucket per period
+  @@unique([userId, periodId, bucketId])
+  @@index([periodId])
+  @@index([bucketId])
+  @@map("period_allocations")
+}

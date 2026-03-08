@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Budget Piece — Budgets</title>
+  <link rel="stylesheet" href="../assets/css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar__left">
+      <a class="appmark" href="../index.html" aria-label="Back to Dashboard">
+        <div class="appmark__dot"></div>
+        <div class="appmark__text">
+          <div class="appmark__title">Budget Piece</div>
+          <div class="appmark__subtitle">Budgets</div>
+        </div>
+      </a>
+    </div>
+    <div class="topbar__right">
+      <button class="iconbtn" id="btnHamburger" aria-label="Open menu" title="Menu">
+        <span class="iconbtn__glyph">≡</span>
+      </button>
+    </div>
+  </header>
+
+  <aside class="drawer" id="drawer" aria-hidden="true">
+    <div class="drawer__backdrop" id="drawerBackdrop"></div>
+    <div class="drawer__panel" role="dialog" aria-modal="true" aria-label="Navigation menu">
+      <div class="drawer__header">
+        <div class="drawer__title">Menu</div>
+        <button class="iconbtn" id="btnDrawerClose" aria-label="Close menu">
+          <span class="iconbtn__glyph">×</span>
+        </button>
+      </div>
+      <nav class="drawer__nav">
+        <a class="navitem" href="../index.html">Dashboard</a>
+        <a class="navitem" href="budgets.html">Budgets</a>
+        <a class="navitem" href="expenses.html">Expenses</a>
+        <a class="navitem" href="cards.html">Cards</a>
+        <a class="navitem" href="rules.html">Rules</a>
+        <div class="navdivider"></div>
+        <a class="navitem" href="ai.html">AI (Later)</a>
+        <a class="navitem" href="settings.html">Settings</a>
+      </nav>
+      <div class="drawer__footer">
+        <div class="muted small">Prototype build • localStorage only • no auth</div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="screen">
+    
+<section class="card card--hero">
+  <div class="card__header">
+    <div>
+      <div class="kicker">Budgets</div>
+      <h1 class="h1">All periods</h1>
+    </div>
+    <div class="muted small">Tap a period to focus</div>
+  </div>
+
+  <div class="list" id="budgetList"></div>
+
+  <div class="card__footer">
+    <button class="btn" id="btnExport">Export JSON</button>
+    <button class="btn" id="btnReset">Reset demo data</button>
+  </div>
+</section>
+<section class="card card--soft">
+  <div class="h2">Tip</div>
+  <p class="muted">
+    Periods are containers. Expenses live independently and can be assigned to a period.
+    Cards are optional metadata for any expense.
+  </p>
+</section>
+
+  </main>
+
+  <footer class="bottombar">
+    <a class="tab " href="../index.html" aria-label="Dashboard">
+      <span class="tab__icon">⌂</span><span class="tab__text">Home</span>
+    </a>
+    <a class="tab tab--active" href="budgets.html" aria-label="Budgets">
+      <span class="tab__icon">▦</span><span class="tab__text">Budgets</span>
+    </a>
+    <a class="tab " href="expenses.html" aria-label="Expenses">
+      <span class="tab__icon">≡</span><span class="tab__text">Expenses</span>
+    </a>
+    <a class="tab " href="cards.html" aria-label="Cards">
+      <span class="tab__icon">▭</span><span class="tab__text">Cards</span>
+    </a>
+  </footer>
+
+  <button class="fab" id="fab" aria-label="Actions" title="Actions">
+    <span class="fab__glyph">＋</span>
+  </button>
+
+  <div class="sheet" id="sheet" aria-hidden="true">
+    <div class="sheet__backdrop" id="sheetBackdrop"></div>
+    <div class="sheet__panel" role="dialog" aria-modal="true" aria-label="Actions menu">
+      <div class="sheet__handle"></div>
+      
+<button class="sheet__item" id="actAddExpense">Add expense</button>
+<button class="sheet__item" id="actGoExpenses">Go to expenses</button>
+<button class="sheet__item" id="actGoCards">Go to cards</button>
+
+      <button class="sheet__item sheet__item--ghost" id="actCloseSheet">Cancel</button>
+    </div>
+  </div>
+
+  <div class="modal" id="modal" aria-hidden="true">
+    <div class="modal__backdrop" id="modalBackdrop"></div>
+    <div class="modal__panel" role="dialog" aria-modal="true" aria-label="Modal">
+      <div class="modal__title" id="modalTitle">—</div>
+      <div class="modal__body" id="modalBody"></div>
+      <div class="modal__footer" id="modalFooter"></div>
+    </div>
+  </div>
+
+  <script src="../assets/js/app.js"></script>
+</body>
+</html>

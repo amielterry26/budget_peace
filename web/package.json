@@ -1,0 +1,10 @@
+{
+  "name": "budget-peace-web",
+  "version": "1.0.0",
+  "description": "Budget Peace Web App",
+  "scripts": {
+    "dev": "npx serve -l 8080 -s .",
+    "start": "npx serve -l 8080 -s ."
+  },
+  "private": true
+}

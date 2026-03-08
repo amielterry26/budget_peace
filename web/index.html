@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Budget Peace</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <!-- ========================================
+       Budget Peace - Home / Dashboard
+       Purpose: Calm, read-only snapshot of THIS MONTH
+       ======================================== -->
+
+  <!-- App Header -->
+  <header class="app-header">
+    <div class="app-logo">Budget Peace</div>
+
+    <nav class="app-nav">
+      <a href="/" class="nav-link active">Home</a>
+      <a href="/paychecks.html" class="nav-link">Paychecks</a>
+
+      <div class="toolbar-divider"></div>
+
+      <div class="user-menu">
+        <span id="user-email" class="user-email"></span>
+        <button id="logout-btn" class="btn btn-secondary btn-small">Logout</button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Main Content -->
+  <main class="app-main">
+    <div id="dashboard-container">
+      <div class="loading">
+        <div class="spinner"></div>
+        <p>Loading...</p>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    /**
+     * ========================================
+     * Home / Dashboard Script
+     * ========================================
+     */
+    import { checkDevAuth, isDevAuth } from '/js/config.js';
+    import * as auth from '/js/auth.js';
+    import * as api from '/js/api.js';
+    import * as state from '/js/state.js';
+    import * as dashboard from '/js/dashboard.js';
+    import * as fab from '/js/fab.js';
+    import { $, showToast } from '/js/ui.js';
+
+    // ----------------------------------------
+    // Bootstrap
+    // ----------------------------------------
+
+    async function bootstrap() {
+      await checkDevAuth();
+
+      // Diagnostic: page boot
+      console.log('[Boot] page=index, devAuth=' + isDevAuth());
+
+      if (!auth.requireAuth()) {
+        console.log('[Boot] auth redirect triggered');
+        return;
+      }
+
+      await init();
+    }
+
+    // ----------------------------------------
+    // Initialize
+    // ----------------------------------------
+
+    async function init() {
+      // Display user email
+      const userEmail = auth.getUserEmail();
+      if (userEmail) {
+        $('user-email').textContent = userEmail;
+      }
+
+      // Setup event listeners
+      setupEventListeners();
+
+      // Initialize dashboard
+      dashboard.init();
+
+      // Initialize FAB
+      fab.init();
+
+      // Load data
+      await loadPlan();
+    }
+
+    // ----------------------------------------
+    // Data Loading
+    // ----------------------------------------
+
+    async function loadPlan() {
+      try {
+        state.setLoading(true);
+
+        const horizon = state.getSelectedHorizon();
+        const result = await api.getPlan(horizon);
+
+        if (result.success && result.data) {
+          state.setPlanSnapshot(result.data);
+          // Diagnostic: snapshot loaded
+          console.log('[Boot] snapshot loaded', {
+            periods: result.data.periods?.length || 0,
+            unassigned: result.data.unassigned?.length || 0,
+          });
+        }
+      } catch (err) {
+        console.error('[Boot] Failed to load plan:', err);
+
+        if (err.status === 404 || err.code === 'NO_SCHEDULE') {
+          // Show bootstrap UI
+          state.setPlanSnapshot({
+            periods: [],
+            unassigned: [],
+            warnings: [],
+            allocationBuckets: [],
+          });
+        } else {
+          state.setError(err.message || 'Failed to load plan');
+        }
+      } finally {
+        state.setLoading(false);
+      }
+    }
+
+    // ----------------------------------------
+    // Event Listeners
+    // ----------------------------------------
+
+    function setupEventListeners() {
+      // Logout button
+      $('logout-btn').addEventListener('click', () => {
+        auth.logout();
+      });
+
+      // Keyboard shortcuts
+      document.addEventListener('keydown', (e) => {
+        // Escape to close modals
+        if (e.key === 'Escape') {
+          const modal = document.querySelector('.modal-overlay.show');
+          if (modal) {
+            modal.remove();
+          }
+        }
+
+        // Ctrl/Cmd + N for new expense
+        if ((e.ctrlKey || e.metaKey) && e.key === 'n') {
+          e.preventDefault();
+          fab.showAddExpenseModal();
+        }
+      });
+    }
+
+    // ----------------------------------------
+    // Start App
+    // ----------------------------------------
+
+    bootstrap().catch((err) => {
+      console.error('App initialization failed:', err);
+      state.setError('Failed to initialize app');
+    });
+  </script>
+</body>
+</html>

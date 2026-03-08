@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign Up - Budget Peace</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <!-- ========================================
+       Budget Peace - Sign Up Page
+       ======================================== -->
+
+  <div class="auth-container">
+    <div class="auth-card">
+      <h1>Budget Peace</h1>
+      <p class="subtitle">Create your account</p>
+
+      <!-- Signup Form -->
+      <form id="signup-form" class="form">
+        <div class="form-group">
+          <label for="email">Email</label>
+          <input
+            type="email"
+            id="email"
+            name="email"
+            required
+            autocomplete="email"
+            placeholder="you@example.com"
+          >
+        </div>
+
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input
+            type="password"
+            id="password"
+            name="password"
+            required
+            autocomplete="new-password"
+            minlength="8"
+            placeholder="At least 8 characters"
+          >
+          <p class="form-hint">Must be at least 8 characters</p>
+        </div>
+
+        <div class="form-group">
+          <label for="confirm-password">Confirm Password</label>
+          <input
+            type="password"
+            id="confirm-password"
+            name="confirmPassword"
+            required
+            autocomplete="new-password"
+            minlength="8"
+            placeholder="Confirm your password"
+          >
+        </div>
+
+        <div id="error-message" class="form-error" style="display: none;"></div>
+
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary" id="submit-btn">
+            Create Account
+          </button>
+        </div>
+      </form>
+
+      <div class="auth-footer">
+        Already have an account? <a href="/login.html">Sign in</a>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    /**
+     * ========================================
+     * Signup Page Script
+     * ========================================
+     */
+    import { checkDevAuth, isDevAuth } from '/js/config.js';
+    import * as auth from '/js/auth.js';
+
+    // Check DEV_AUTH and redirect if needed
+    await checkDevAuth();
+    if (isDevAuth()) {
+      console.info('[DEV_AUTH] Mode active - redirecting to app');
+      window.location.href = '/index.html';
+      throw new Error('Redirecting');
+    }
+
+    // Redirect if already logged in
+    if (auth.redirectIfLoggedIn()) {
+      throw new Error('Redirecting');
+    }
+
+    // DOM elements
+    const form = document.getElementById('signup-form');
+    const emailInput = document.getElementById('email');
+    const passwordInput = document.getElementById('password');
+    const confirmPasswordInput = document.getElementById('confirm-password');
+    const submitBtn = document.getElementById('submit-btn');
+    const errorMessage = document.getElementById('error-message');
+
+    // Handle form submission
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const email = emailInput.value.trim();
+      const password = passwordInput.value;
+      const confirmPassword = confirmPasswordInput.value;
+
+      // Validation
+      if (!email || !password || !confirmPassword) {
+        showError('Please fill in all fields');
+        return;
+      }
+
+      if (password.length < 8) {
+        showError('Password must be at least 8 characters');
+        return;
+      }
+
+      if (password !== confirmPassword) {
+        showError('Passwords do not match');
+        return;
+      }
+
+      try {
+        setLoading(true);
+        hideError();
+
+        await auth.signup(email, password);
+
+        // Success - redirect to app
+        window.location.href = '/index.html';
+      } catch (err) {
+        console.error('Signup failed:', err);
+        showError(err.message || 'Failed to create account');
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    // Helper functions
+    function setLoading(loading) {
+      submitBtn.disabled = loading;
+      submitBtn.textContent = loading ? 'Creating account...' : 'Create Account';
+      emailInput.disabled = loading;
+      passwordInput.disabled = loading;
+      confirmPasswordInput.disabled = loading;
+    }
+
+    function showError(message) {
+      errorMessage.textContent = message;
+      errorMessage.style.display = 'block';
+    }
+
+    function hideError() {
+      errorMessage.style.display = 'none';
+    }
+
+    // Focus email input on load
+    emailInput.focus();
+  </script>
+</body>
+</html>

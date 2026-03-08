@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Budget Piece — Dashboard</title>
+  <link rel="stylesheet" href="assets/css/styles.css" />
+</head>
+<body class="theme-paper">
+  <!-- ============================================================
+       Budget Piece (Web Prototype)
+       - HTML skeleton + minimal JS wiring
+       - Calm dashboard (current budget period) + quick actions
+       ============================================================ -->
+
+  <header class="topbar">
+    <div class="topbar__left">
+      <div class="appmark">
+        <div class="appmark__dot"></div>
+        <div class="appmark__text">
+          <div class="appmark__title">Budget Piece</div>
+          <div class="appmark__subtitle">Calm budgeting</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="topbar__right">
+      <button class="iconbtn" id="btnHamburger" aria-label="Open menu" title="Menu">
+        <span class="iconbtn__glyph">≡</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Slide-over menu (hamburger) -->
+  <aside class="drawer" id="drawer" aria-hidden="true">
+    <div class="drawer__backdrop" id="drawerBackdrop"></div>
+    <div class="drawer__panel" role="dialog" aria-modal="true" aria-label="Navigation menu">
+      <div class="drawer__header">
+        <div class="drawer__title">Menu</div>
+        <button class="iconbtn" id="btnDrawerClose" aria-label="Close menu">
+          <span class="iconbtn__glyph">×</span>
+        </button>
+      </div>
+
+      <nav class="drawer__nav">
+        <a class="navitem navitem--active" href="index.html">Dashboard</a>
+        <a class="navitem" href="pages/budgets.html">Budgets</a>
+        <a class="navitem" href="pages/expenses.html">Expenses</a>
+        <a class="navitem" href="pages/cards.html">Cards</a>
+        <a class="navitem" href="pages/rules.html">Rules</a>
+        <div class="navdivider"></div>
+        <a class="navitem" href="pages/ai.html">AI (Later)</a>
+        <a class="navitem" href="pages/settings.html">Settings</a>
+      </nav>
+
+      <div class="drawer__footer">
+        <div class="muted small">
+          Prototype build • localStorage only • no auth
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="screen">
+    <!-- Dashboard hero card: "Current period" -->
+    <section class="card card--hero" id="dashCard">
+      <div class="card__header">
+        <div>
+          <div class="kicker">Current Budget</div>
+          <h1 class="h1" id="periodLabel">—</h1>
+        </div>
+
+        <div class="periodNav">
+          <button class="pillbtn" id="btnPrevPeriod" title="Previous period" aria-label="Previous period">‹</button>
+          <button class="pillbtn" id="btnNextPeriod" title="Next period" aria-label="Next period">›</button>
+        </div>
+      </div>
+
+      <!-- Calm summary (mockup-style): 3 rows, no competing cards -->
+      <div class="metrics metrics--stack" aria-label="Period summary">
+        <div class="metric metric--row">
+          <div class="metric__label">Income</div>
+          <div class="metric__value" id="incomeValue">$—</div>
+        </div>
+        <div class="metric metric--row">
+          <div class="metric__label">Bills</div>
+          <div class="metric__value" id="billsValue">$—</div>
+        </div>
+        <div class="metric metric--row metric--accent">
+          <div class="metric__label">Leftover</div>
+          <div class="metric__value" id="remainingValue">$—</div>
+        </div>
+      </div>
+
+      <!-- Bills preview list (calm, view-first) -->
+      <div class="sectionTitle">
+        <div class="sectionTitle__left">
+          <div class="h2">Bills</div>
+          <div class="muted small">Name + amount only • Tap for details</div>
+        </div>
+        <div class="sectionTitle__right">
+          <button class="ghostbtn" id="btnToggleEdit" title="Toggle edit mode">
+            <span class="ghostbtn__glyph">✎</span>
+            <span class="ghostbtn__text" id="editModeLabel">Edit</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Bills render target: JS should render mock-style pills (Name + Amount + small tag dots) -->
+      <div id="billList" class="pillList pillList--simple" aria-label="Bills list"></div>
+
+      <div class="card__footer">
+        <a class="linkbtn" href="pages/budgets.html">See full budgets →</a>
+      </div>
+    </section>
+
+    <!-- Allocations block (optional, tied to remaining) -->
+    <section class="card" id="allocCard">
+      <details class="disclosure" open="false">
+        <summary class="disclosure__summary">
+          <div class="disclosure__left">
+            <div class="kicker">Optional</div>
+            <div class="h2">Allocations</div>
+          </div>
+          <div class="muted small" id="allocTotalLabel">—</div>
+        </summary>
+
+        <div class="disclosure__body">
+          <div id="allocList" class="list list--tight"></div>
+
+          <div class="card__footer">
+            <button class="btn" id="btnAddAllocation">+ Add allocation</button>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <!-- Calm empty-state helper -->
+    <section class="card card--soft" id="helperCard">
+      <div class="h2">Quick flow</div>
+      <p class="muted">
+        Add expenses once, then assign them to periods and cards. The dashboard stays calm—details live one tap away.
+      </p>
+    </section>
+  </main>
+
+  <!-- Bottom pill navigation (calm, non-intrusive) -->
+  <footer class="bottombar">
+    <a class="tab tab--active" href="pages/budgets.html" aria-label="Budgets">
+      <span class="tab__icon">▦</span><span class="tab__text">Budgets</span>
+    </a>
+    <a class="tab" href="pages/expenses.html" aria-label="Expenses">
+      <span class="tab__icon">≡</span><span class="tab__text">Expenses</span>
+    </a>
+    <a class="tab" href="pages/cards.html" aria-label="Cards">
+      <span class="tab__icon">▭</span><span class="tab__text">Cards</span>
+    </a>
+  </footer>
+
+  <!-- Contextual FAB: actions (not navigation) -->
+  <button class="fab" id="fab" aria-label="Actions" title="Actions">
+    <span class="fab__glyph">＋</span>
+  </button>
+
+  <!-- FAB sheet -->
+  <div class="sheet" id="sheet" aria-hidden="true">
+    <div class="sheet__backdrop" id="sheetBackdrop"></div>
+    <div class="sheet__panel" role="dialog" aria-modal="true" aria-label="Actions menu">
+      <div class="sheet__handle"></div>
+      <button class="sheet__item" id="actAddExpense">Add expense</button>
+      <button class="sheet__item" id="actGoExpenses">Go to expenses</button>
+      <button class="sheet__item" id="actGoCards">Go to cards</button>
+      <button class="sheet__item sheet__item--ghost" id="actCloseSheet">Cancel</button>
+    </div>
+  </div>
+
+  <!-- Modals -->
+  <div class="modal" id="modal" aria-hidden="true">
+    <div class="modal__backdrop" id="modalBackdrop"></div>
+    <div class="modal__panel" role="dialog" aria-modal="true" aria-label="Modal">
+      <div class="modal__title" id="modalTitle">—</div>
+      <div class="modal__body" id="modalBody"></div>
+      <div class="modal__footer" id="modalFooter"></div>
+    </div>
+  </div>
+
+  <!--
+    Bill pill template (HTML-only).
+    Goal: calm dashboard preview — show only Name + Amount + small tag dots.
+    Full metadata lives in the modal (one tap away).
+  -->
+  <template id="tplBillPill">
+    <div class="billpill billpill--mock" data-bill-id="">
+      <!-- Single calm pill: Name (left) + Amount (right) + small tag dots (far right) -->
+      <button class="billpill__main" type="button" aria-label="Open bill details">
+        <span class="billpill__title">Bill name</span>
+        <span class="billpill__right">
+          <span class="billpill__amount">$0</span>
+          <span class="billpill__dots" aria-label="Bill tags">
+            <span class="tagdot" title="Tag A"></span>
+            <span class="tagdot" title="Tag B"></span>
+          </span>
+        </span>
+      </button>
+    </div>
+  </template>
+
+  <script src="assets/js/app.js"></script>
+</body>
+</html>

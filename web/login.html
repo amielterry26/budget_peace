@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - Budget Peace</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <!-- ========================================
+       Budget Peace - Login Page
+       ======================================== -->
+
+  <div class="auth-container">
+    <div class="auth-card">
+      <h1>Budget Peace</h1>
+      <p class="subtitle">Sign in to manage your budget</p>
+
+      <!-- Login Form -->
+      <form id="login-form" class="form">
+        <div class="form-group">
+          <label for="email">Email</label>
+          <input
+            type="email"
+            id="email"
+            name="email"
+            required
+            autocomplete="email"
+            placeholder="you@example.com"
+          >
+        </div>
+
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input
+            type="password"
+            id="password"
+            name="password"
+            required
+            autocomplete="current-password"
+            minlength="8"
+            placeholder="Enter your password"
+          >
+        </div>
+
+        <div id="error-message" class="form-error" style="display: none;"></div>
+
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary" id="submit-btn">
+            Sign In
+          </button>
+        </div>
+      </form>
+
+      <div class="auth-footer">
+        Don't have an account? <a href="/signup.html">Sign up</a>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    /**
+     * ========================================
+     * Login Page Script
+     * ========================================
+     */
+    import { checkDevAuth, isDevAuth } from '/js/config.js';
+    import * as auth from '/js/auth.js';
+    import { showToast } from '/js/ui.js';
+
+    // Check DEV_AUTH status first (async)
+    async function checkAndRedirect() {
+      await checkDevAuth();
+
+      // DEV_AUTH mode: skip login entirely, go straight to app
+      if (isDevAuth()) {
+        console.info('[DEV_AUTH] Mode active - redirecting to app');
+        window.location.href = '/index.html';
+        return true;
+      }
+
+      // Check for session expiry
+      const wasExpired = sessionStorage.getItem('sessionExpired');
+
+      // Redirect if already logged in (won't redirect if session just expired)
+      if (auth.redirectIfLoggedIn()) {
+        return true;
+      }
+
+      // Show session expired message if applicable
+      if (wasExpired) {
+        sessionStorage.removeItem('sessionExpired');
+        setTimeout(() => {
+          showToast('Session expired. Please sign in again.', 'info');
+        }, 100);
+      }
+
+      return false;
+    }
+
+    // Run check - if redirected, stop execution
+    const redirected = await checkAndRedirect();
+    if (redirected) {
+      throw new Error('Redirecting');
+    }
+
+    // DOM elements
+    const form = document.getElementById('login-form');
+    const emailInput = document.getElementById('email');
+    const passwordInput = document.getElementById('password');
+    const submitBtn = document.getElementById('submit-btn');
+    const errorMessage = document.getElementById('error-message');
+
+    // Handle form submission
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const email = emailInput.value.trim();
+      const password = passwordInput.value;
+
+      // Basic validation
+      if (!email || !password) {
+        showError('Please fill in all fields');
+        return;
+      }
+
+      try {
+        setLoading(true);
+        hideError();
+
+        await auth.login(email, password);
+
+        // Success - redirect to app
+        window.location.href = '/index.html';
+      } catch (err) {
+        console.error('Login failed:', err);
+        showError(err.message || 'Invalid email or password');
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    // Helper functions
+    function setLoading(loading) {
+      submitBtn.disabled = loading;
+      submitBtn.textContent = loading ? 'Signing in...' : 'Sign In';
+      emailInput.disabled = loading;
+      passwordInput.disabled = loading;
+    }
+
+    function showError(message) {
+      errorMessage.textContent = message;
+      errorMessage.style.display = 'block';
+    }
+
+    function hideError() {
+      errorMessage.style.display = 'none';
+    }
+
+    // Focus email input on load
+    emailInput.focus();
+  </script>
+</body>
+</html>
